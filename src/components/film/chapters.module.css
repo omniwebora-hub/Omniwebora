@@ -284,9 +284,10 @@
     background: linear-gradient(var(--ink), transparent);
   }
 
+  /* (owner, 2026-11-04: "it should be easy to scroll") a camera move is one screen of scrolling */
   .move {
     display: block;
-    height: 170svh;
+    height: 100svh;
   }
 
   .moveLine {
@@ -475,32 +476,6 @@
   }
 }
 
-/* Industries: the intro screen over the panorama (scrolls away; the district cards take over). */
-.cityIntro {
-  position: relative;
-  z-index: 1;
-  padding: 0 var(--gutter, 20px) 32px;
-}
-
-@media (min-width: 1024px) and (min-aspect-ratio: 5/4) and (prefers-reduced-motion: no-preference) {
-  .city {
-    height: 620svh;
-  }
-
-  .cityIntro[data-gone="true"] {
-    visibility: hidden;
-  }
-
-  /* pinned for the whole film; CityFilm dissolves it in place before the first district */
-  .cityIntro {
-    position: sticky;
-    top: 0;
-    display: flex;
-    align-items: center;
-    height: 100svh;
-    padding: var(--header-h) 0 24px clamp(24px, 3.2vw, 56px);
-  }
-}
 
 /* ---------- Minimal chapter copy (owner, 2026-10-29): no boxes over the scenes. ----------
    White type on a soft, shapeless shade at the left edge; one line of story, then the action. */
@@ -729,21 +704,22 @@
    shown. A change of chapter is a calm crossfade with a slight settle, timed, never tied to scroll.
    Camera-move pills ("Step inside…") are gone: the picture says it. */
 @media (min-width: 1024px) and (min-aspect-ratio: 5/4) and (prefers-reduced-motion: no-preference) {
+  /* Chapters run at a little over half their written length (--hold): one gesture reads a chapter. */
   .hold {
-    height: calc(var(--hold, 300svh) + 100svh);
-    margin-bottom: -100svh;
+    height: calc(var(--hold, 300svh) * 0.55 + 200svh);
+    margin-bottom: -200svh;
   }
 
   /* The last chapter has no next one to run under; its words are read for its full length, then
      they go just as the scene starts to leave (the engine ends it there). */
   .hold:last-child {
-    height: calc(var(--hold, 300svh) + 100svh);
+    height: calc(var(--hold, 300svh) * 0.55 + 100svh);
     margin-bottom: 0;
   }
 
   .intro {
-    height: 215svh;
-    margin-bottom: -100svh;
+    height: 270svh;
+    margin-bottom: -200svh;
   }
 
   .moveLine {
@@ -756,8 +732,8 @@
     opacity: 0;
     visibility: hidden;
     transition:
-      opacity 0.4s ease,
-      visibility 0s linear 0.4s;
+      opacity 0.32s ease,
+      visibility 0s linear 0.32s;
   }
 
   [data-engine] [data-current] > .panelWrap,
@@ -766,17 +742,24 @@
     opacity: 1;
     visibility: visible;
     transition:
-      opacity 0.75s ease 0.15s,
+      opacity 0.6s ease 0.32s,
       visibility 0s;
   }
 
-  [data-engine] .panelWrap .panel {
-    translate: 0 14px;
-    transition: translate 0.9s var(--ease-out) 0.1s;
+  /* One dissolve, the same both ways: the words come into focus where they are and leave the way they
+     came (soft focus and fade). Nothing moves. */
+  [data-engine] .panelWrap .panel,
+  [data-engine] .introInner,
+  [data-engine] .outroInner {
+    filter: blur(8px);
+    transition: filter 0.32s ease;
   }
 
-  [data-engine] [data-current] > .panelWrap .panel {
-    translate: 0 0;
+  [data-engine] [data-current] > .panelWrap .panel,
+  [data-engine] [data-current] > .introInner,
+  [data-engine] [data-current] > .outroInner {
+    filter: none;
+    transition: filter 0.7s ease 0.32s;
   }
 
   /* The message carries: a statement-size title and a calm, generous line. */
@@ -958,23 +941,8 @@
   }
 }
 
-/* Phones: the Industries intro and the notes under the inline demos sit on the dark ground too. */
+/* Phones: the notes under the inline demos sit on the dark ground too. */
 @media not all and (min-width: 1024px) and (min-aspect-ratio: 5/4) and (prefers-reduced-motion: no-preference) {
-  .cityIntro {
-    padding-top: 32px;
-    background: var(--ink-deep);
-    color: #fff;
-  }
-
-  .cityIntro .lede,
-  .cityIntro p {
-    color: rgb(255 255 255 / 0.86);
-  }
-
-  .cityIntro .more {
-    color: #fff;
-  }
-
   /* An inline demo is an interface, shown on its own light surface (like a screen) inside the chapter. */
   .flatDemo {
     margin-top: 28px;
@@ -993,5 +961,325 @@
 
   .outroInner :is(h2, h3) {
     color: #fff;
+  }
+}
+
+/* ---------- Phone film (Home opts in with .phoneFilm on the film root) ----------
+   The chapters run over the sticky stage as on desktop: each chapter's words are pinned at the bottom
+   of the screen on a soft shade (white type), and only the current chapter's words are shown; they
+   crossfade in place. Must match PHONE_FILM_QUERY in FlatOnly.tsx. */
+@media (prefers-reduced-motion: no-preference) and (max-width: 1023.98px), (prefers-reduced-motion: no-preference) and (max-aspect-ratio: 1249/1000) {
+  .phoneFilm .flatPlate {
+    display: none;
+  }
+
+  /* Phones scroll in short strokes (owner, 2026-11-04: "easier to scroll"): a camera move is under a
+     screen, chapters half their written length; the page settles on each chapter (ChapterNav). */
+  .phoneFilm .move {
+    display: block;
+    height: 80svh;
+  }
+
+  .phoneFilm .moveLine {
+    display: none;
+  }
+
+  .phoneFilm .hold {
+    height: calc(var(--hold, 300svh) * 0.5 + 200svh);
+    margin-bottom: -200svh;
+    padding: 0;
+    background: none;
+  }
+
+  .phoneFilm .hold:last-child {
+    height: calc(var(--hold, 300svh) * 0.5 + 100svh);
+    margin-bottom: 0;
+  }
+
+  .phoneFilm .panelWrap {
+    position: sticky;
+    top: 0;
+    display: flex;
+    align-items: flex-end;
+    height: 100svh;
+    /* room under the words for the chapter buttons */
+    padding: var(--header-h) 20px calc(80px + env(safe-area-inset-bottom));
+    isolation: isolate;
+    pointer-events: none;
+  }
+
+  /* a soft shade rising from the bottom edge (no box), so white words read on any scene */
+  .phoneFilm .panelWrap::before {
+    content: "";
+    position: absolute;
+    inset: auto 0 0 0;
+    z-index: -1;
+    height: 68%;
+    background: linear-gradient(0deg, rgb(8 14 30 / 0.88), rgb(8 14 30 / 0.62) 42%, transparent);
+    pointer-events: none;
+  }
+
+  .phoneFilm .hold .panel {
+    width: 100%;
+    max-width: 34rem;
+    margin: 0;
+    padding: 0;
+    gap: 12px;
+    background: none;
+    box-shadow: none;
+    color: #fff;
+    text-shadow: 0 1px 14px rgb(0 0 0 / 0.35);
+    pointer-events: auto;
+  }
+
+  .phoneFilm .panel .title {
+    font-size: clamp(1.75rem, 1.2rem + 2.6vw, 2.4rem);
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+  }
+
+  .phoneFilm .panel .lede {
+    font-size: 1rem;
+    line-height: 1.5;
+  }
+
+  .phoneFilm .panel .story div:not(:nth-child(2)) {
+    display: none;
+  }
+
+  .phoneFilm[data-engine] .panelWrap {
+    opacity: 0;
+    visibility: hidden;
+    transition:
+      opacity 0.35s ease,
+      visibility 0s linear 0.35s;
+  }
+
+  .phoneFilm[data-engine] [data-current] > .panelWrap {
+    opacity: 1;
+    visibility: visible;
+    transition:
+      opacity 0.7s ease 0.1s,
+      visibility 0s;
+  }
+
+  .phoneFilm[data-engine] .panelWrap .panel {
+    filter: blur(6px);
+    transition: filter 0.35s ease;
+  }
+
+  .phoneFilm[data-engine] [data-current] > .panelWrap .panel {
+    filter: none;
+    transition: filter 0.7s ease 0.1s;
+  }
+}
+
+/* ---------- Words in the water (owner, 2026-10-31) ----------
+   Where the building itself is the picture (Home 01–04), the words sit below it, in the water:
+   the kicker and title on the left, the line beside them, never over the building or its labels. */
+@media (min-width: 1024px) and (min-aspect-ratio: 5/4) and (prefers-reduced-motion: no-preference) {
+  .panelWrap.water {
+    align-items: flex-end;
+    /* the right end stays clear for the chapter buttons */
+    padding: 0 calc(clamp(24px, 3.2vw, 56px) + 260px) 4.5svh clamp(24px, 3.2vw, 56px);
+  }
+
+  .panelWrap.water::before {
+    inset: auto 0 0 0;
+    width: 100% !important;
+    height: 36%;
+    background: linear-gradient(0deg, rgb(8 12 24 / 0.7), rgb(8 12 24 / 0.38) 60%, transparent);
+    mask-image: none;
+  }
+
+  .panelWrap.water .panel {
+    max-width: none;
+    display: grid;
+    grid-template-columns: max-content minmax(0, 34rem);
+    justify-content: start;
+    column-gap: clamp(28px, 4vw, 72px);
+    align-items: end;
+    width: min(100%, 1180px);
+  }
+
+  .panelWrap.water .panel > :not(.lede):not(.title) {
+    grid-column: 1 / -1;
+  }
+
+  .panelWrap.water .panel .title {
+    grid-column: 1;
+    font-size: clamp(2rem, 1rem + 1.9vw, 3.3rem);
+  }
+
+  .panelWrap.water .panel .lede {
+    grid-column: 2;
+    max-width: 34rem;
+    margin: 0;
+    padding-bottom: 0.35em;
+  }
+}
+
+/* Phone film: the Solutions intro / outro sections. */
+@media (prefers-reduced-motion: no-preference) and (max-width: 1023.98px), (prefers-reduced-motion: no-preference) and (max-aspect-ratio: 1249/1000) {
+  .phoneFilm .intro {
+    min-height: 100svh;
+    align-items: end;
+    padding: var(--header-h) 20px calc(84px + env(safe-area-inset-bottom));
+    overflow: visible;
+  }
+
+  .phoneFilm .intro::after {
+    background: linear-gradient(0deg, rgb(8 14 30 / 0.88), rgb(8 14 30 / 0.5) 45%, transparent 75%);
+  }
+
+  /* The closing words stay where they are and dissolve like every chapter's; they never scroll up. */
+  .phoneFilm .outro {
+    height: 160svh;
+    padding: 0;
+    background: none;
+  }
+
+  .phoneFilm .outroInner {
+    position: sticky;
+    top: 0;
+    display: grid;
+    min-height: 100svh;
+    align-content: end;
+    padding: var(--header-h) 20px calc(84px + env(safe-area-inset-bottom));
+    isolation: isolate;
+  }
+
+  /* compact on phones: the title and the actions. The six rooms are one tap away in the Solutions
+     menu, so their boxed list is left out, and so is the line about choosing a window (the phone
+     footage has no window links). */
+  .phoneFilm .outroInner .rooms,
+  .phoneFilm .outroInner .outroLede {
+    display: none;
+  }
+
+  .phoneFilm .outroInner::before {
+    content: "";
+    position: absolute;
+    inset: auto 0 0 0;
+    z-index: -1;
+    height: 75%;
+    background: linear-gradient(0deg, rgb(8 14 30 / 0.88), rgb(8 14 30 / 0.5) 45%, transparent);
+    pointer-events: none;
+  }
+
+  .phoneFilm[data-engine] .outroInner {
+    opacity: 0;
+    visibility: hidden;
+    filter: blur(6px);
+    transition:
+      opacity 0.35s ease,
+      filter 0.35s ease,
+      visibility 0s linear 0.35s;
+  }
+
+  .phoneFilm[data-engine] [data-current] > .outroInner {
+    opacity: 1;
+    visibility: visible;
+    filter: none;
+    transition:
+      opacity 0.7s ease 0.1s,
+      filter 0.7s ease 0.1s,
+      visibility 0s;
+  }
+}
+
+/* Phone film: every chapter's words use the phone's width (desktop column widths do not apply), lists
+   are one column and short enough to sit on one screen with the scene above them. */
+@media (prefers-reduced-motion: no-preference) and (max-width: 1023.98px), (prefers-reduced-motion: no-preference) and (max-aspect-ratio: 1249/1000) {
+  .phoneFilm .hold .panel,
+  .phoneFilm .hold .panel.wide {
+    width: 100% !important;
+    max-width: 34rem;
+    max-height: calc(100svh - var(--header-h) - 56px);
+    overflow: hidden;
+  }
+
+  .phoneFilm .panel .title {
+    font-size: clamp(1.7rem, 1.1rem + 2.4vw, 2.3rem);
+  }
+
+  .phoneFilm .cols {
+    display: grid;
+    grid-template-columns: 1fr 1fr !important;
+    gap: 10px 16px;
+  }
+
+  .phoneFilm .cols > div {
+    gap: 2px;
+    padding-top: 8px;
+    border-top: 1px solid rgb(255 255 255 / 0.28);
+  }
+
+  .phoneFilm .cols h3 {
+    font-size: 0.95rem;
+    font-weight: 650;
+    color: #fff;
+  }
+
+  .phoneFilm .cols p,
+  .phoneFilm .cols ul {
+    display: none;
+  }
+
+  .phoneFilm .lines {
+    display: grid;
+    gap: 0;
+    list-style: none;
+  }
+
+  .phoneFilm .lines li {
+    display: grid;
+    grid-template-columns: 2rem 1fr;
+    padding: 7px 0;
+    border-bottom: 1px solid rgb(255 255 255 / 0.2);
+    font-size: 0.92rem;
+  }
+
+  .phoneFilm .lines li:nth-child(n + 5) {
+    display: none;
+  }
+
+  .phoneFilm .capList {
+    columns: 1;
+  }
+
+  .phoneFilm .capList li:nth-child(n + 6) {
+    display: none;
+  }
+
+  .phoneFilm .faq summary {
+    padding: 10px 0;
+    font-size: 0.95rem;
+  }
+
+  .phoneFilm .faq details:nth-child(n + 4) {
+    display: none;
+  }
+
+  .phoneFilm .panel.storyAll .story div:nth-child(n + 3) {
+    display: none !important;
+  }
+
+  .phoneFilm .rooms {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .phoneFilm .rooms a {
+    padding: 10px 12px;
+  }
+
+  .phoneFilm .roomPitch,
+  .phoneFilm .rooms svg {
+    display: none;
+  }
+
+  .phoneFilm .roomName {
+    font-size: 0.98rem;
   }
 }

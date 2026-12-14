@@ -26,13 +26,13 @@ export function Footer() {
       <NextStep />
       <div className={`container ${styles.top}`}>
         <div className={styles.brand}>
-          <Logo onDark />
+          <Logo size="footer" />
           <p className={styles.tagline}>{site.brochureTagline}</p>
-          <p>{site.description}</p>
+          <p>Websites, apps, software and marketing for your business.</p>
           <ContactLinks className={styles.direct} />
           <Link href="/contact" className="btn btn-on-ink btn-small">
+            <Icon name="whatsapp" size={18} />
             Contact us
-            <Icon name="arrow-right" size={18} className="btn-arrow" />
           </Link>
         </div>
 
@@ -50,7 +50,6 @@ export function Footer() {
         <nav aria-label="Explore" className={styles.col}>
           <h2 className={styles.colTitle}>Explore</h2>
           <ul>
-            <li><Link href="/industries">Industries</Link></li>
             <li><Link href="/approach">How we work</Link></li>
             <li><Link href="/pricing">Pricing</Link></li>
           </ul>

@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { FilmEngine, smoothstep, type EngineKind, type FilmBlock, type FilmSegment } from "./engine";
-import { useFilmMode } from "./FlatOnly";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { FilmEngine, smoothstep, type EngineKind, type FilmBlock, type FilmFrame, type FilmSegment } from "./engine";
+import { useFilmMode, usePhoneFilm, usePortraitCut } from "./FlatOnly";
 import s from "./SolutionsFilm.module.css";
+import c from "./chapters.module.css";
 
 /**
  * CinemaFilm: the reusable scroll film for any page (Home, Pricing, Contact …).
@@ -23,8 +24,30 @@ export type CinemaBlock = FilmBlock & {
   dollySteps?: (Rect | null)[];
   /** Where a dolly frames its target: centre (x, y) and max share of the viewport (w, h). */
   frame?: { x: number; y: number; w: number; h: number };
+  /** Portrait windows (phone film): the plate x (fraction) to keep in the middle of the screen. */
+  focus?: number;
+  /** Hold the dolly for the whole chapter (a fixed framing, e.g. a portrait cut's subject lifted into
+   *  the upper screen); give the neighbouring chapters the same one so nothing moves at the joins. */
+  dollyHold?: boolean;
 };
-export type Active = { block: string; step: number; p: number };
+/** Which footage is on screen: the 16:9 landscape cut, or a film's 9:16 portrait cut on tall screens. */
+export type Cut = "landscape" | "portrait";
+export type Active = { block: string; step: number; p: number; cut: Cut };
+/**
+ * A film's portrait cut (owner, 2026-11-03): the same scenes re-composed and filmed for a 9:16 frame.
+ * Clips and stills replace the landscape ones on tall screens; `blocks` gives each chapter its portrait
+ * camera (dolly / dollySteps / frame in portrait plate fractions). Landscape-only framing (focus pans,
+ * landscape dollies) is dropped in the portrait cut.
+ */
+export type PortraitCut = {
+  segments: Record<string, FilmSegment>;
+  /** still key → base path (…-720/-1080/-1440.webp). */
+  stills: Record<string, string>;
+  blocks?: Record<string, Partial<CinemaBlock>>;
+};
+/** Per-frame hook for page-specific direct DOM writes (index of the current block and its progress). */
+/** Per-frame page hook. On landscape screens it may return a sideways camera shift (px) for this frame. */
+export type FrameHook = (f: { index: number; block: CinemaBlock; p: number; shown?: number; geo: FilmFrame["geo"] }) => number | void;
 
 export function CinemaFilm({
   blocks,
@@ -34,6 +57,9 @@ export function CinemaFilm({
   children,
   label,
   className,
+  onFrame,
+  phone = true,
+  portrait,
 }: {
   blocks: CinemaBlock[];
   segments: Record<string, FilmSegment>;
@@ -44,10 +70,34 @@ export function CinemaFilm({
   label?: string;
   /** Extra class on the root (e.g. Home's hand-off from the hero). */
   className?: string;
+  /** Called on every rendered frame (after the overlays), e.g. to drive an opening by scroll. */
+  onFrame?: FrameHook;
+  /** Run the film on phones and tablets too (portrait framing; reduced motion stays stacked). */
+  phone?: boolean;
+  /** The portrait cut, shown on screens taller than wide. */
+  portrait?: PortraitCut;
 }) {
   const root = useRef<HTMLDivElement>(null);
-  const film = useFilmMode();
-  const [active, setActive] = useState<Active>({ block: blocks[0].id, step: 0, p: 0 });
+  const hook = useRef(onFrame);
+  useEffect(() => {
+    hook.current = onFrame;
+  }, [onFrame]);
+  const desktop = useFilmMode();
+  const phoneFilm = usePhoneFilm();
+  const film = desktop || (phone && phoneFilm);
+  const tall = usePortraitCut();
+  const cut: Cut = film && tall && portrait ? "portrait" : "landscape";
+  // The portrait cut swaps footage and each chapter's camera; everything else is the same film.
+  const cutBlocks = useMemo(
+    () =>
+      cut === "portrait"
+        ? blocks.map((b) => ({ ...b, focus: undefined, dolly: undefined, dollySteps: undefined, frame: undefined, ...portrait?.blocks?.[b.id] }))
+        : blocks,
+    [cut, blocks, portrait],
+  );
+  const cutSegments = cut === "portrait" ? portrait!.segments : segments;
+  const cutStills = cut === "portrait" ? portrait!.stills : stills;
+  const [active, setActive] = useState<Active>({ block: blocks[0].id, step: 0, p: 0, cut: "landscape" });
 
   useEffect(() => {
     if (!film) return;
@@ -73,14 +123,20 @@ export function CinemaFilm({
       return { z, tx: clamp(tx, geo.W - geo.px - z * geo.pw, -geo.px), ty: clamp(ty, geo.H - geo.py - z * geo.ph, -geo.py) };
     };
 
+    // A multi-step chapter rests on each step, mid-step (where its camera has settled); each step is a
+    // resting place the visitor scrolls to (ChapterNav).
+    const blocks = cutBlocks.map((b) =>
+      b.kind === "hold" && (b.steps ?? 1) > 1 && !b.stops ? { ...b, autoplay: true, stops: Array.from({ length: b.steps! }, (_, k) => 0.12 + (0.76 * (k + 0.5)) / b.steps!) } : b,
+    );
     const engine = new FilmEngine({
       root: el,
       stage,
       layer,
       blocks,
-      segments,
+      segments: cutSegments,
       kind,
-      onFrame: ({ index, block, next, p, moving, geo }) => {
+      aspect: cut === "portrait" ? 9 / 16 : 16 / 9,
+      onFrame: ({ index, block, next, p, shown, moving, geo }) => {
         const b = block as CinemaBlock;
         const prev = index > 0 ? blocks[index - 1] : undefined;
         // Interfaces designed at a fixed width are scaled to their display (only on layout change).
@@ -89,7 +145,8 @@ export function CinemaFilm({
           el.querySelectorAll<HTMLElement>("[data-design]").forEach((d) => d.style.setProperty("--s", String(d.parentElement!.offsetWidth / Number(d.dataset.design))));
         }
         const leaving = next?.kind === "seg";
-        const fadeIn = smoothstep(0, 0.05, p);
+        // The film's first chapter is already on screen when the page opens: its overlays need no fade in.
+        const fadeIn = index === 0 ? 1 : smoothstep(0, 0.05, p);
         const fadeOut = leaving ? 1 - smoothstep(0.95, 1, p) : 1;
         for (const { n, ids } of shows) {
           // An overlay that was already up in the previous hold stays up across the join (no blink).
@@ -102,14 +159,38 @@ export function CinemaFilm({
           if (n.dataset.live !== live) n.dataset.live = live;
         }
 
-        fr = b.frame ?? { x: 0.62, y: 0.53, w: 0.6, h: 0.7 };
+        // Portrait: pan the plate so the chapter's subject stays mid-screen (eased across camera moves).
+        let pan = 0;
+        if (cut === "landscape" && geo.W / geo.H < 1.25 && geo.pw > geo.W) {
+          const focusOf = (i: number) => blocks[i]?.focus ?? 0.5;
+          let fx = b.focus ?? 0.5;
+          if (b.kind === "seg") {
+            let a = index - 1;
+            while (a > 0 && blocks[a].kind === "seg") a--;
+            let c = index + 1;
+            while (c < blocks.length - 1 && blocks[c].kind === "seg") c++;
+            fx = focusOf(a) + (focusOf(c) - focusOf(a)) * smoothstep(0, 1, p);
+          }
+          const room = (geo.pw - geo.W) / 2;
+          pan = Math.max(-room, Math.min(room, (0.5 - fx) * geo.pw));
+        }
+        // The page's hook runs before the camera is placed, so it can frame its chapter (landscape).
+        const asked = hook.current?.({ index, block: b, p, shown, geo });
+        if (typeof asked === "number" && geo.W / geo.H >= 1.25) {
+          const room = (geo.pw - geo.W) / 2;
+          pan = Math.max(-room, Math.min(room, asked));
+        }
+
+        // Portrait (phones): a camera push frames its subject centred in the upper part of the screen,
+        // above the chapter's words.
+        fr = geo.W / geo.H < 1.25 ? { x: 0.5, y: 0.36, w: 0.92, h: 0.46 } : (b.frame ?? { x: 0.62, y: 0.53, w: 0.6, h: 0.7 });
         const steps = b.steps ?? 1;
         const step = Math.min(steps - 1, Math.floor(Math.min(1, Math.max(0, (p - 0.12) / 0.76)) * steps));
 
         // Camera: a single dolly, or a glide between per-step targets (2.5D, the plate is frontal).
-        let t = "none";
+        let t = pan ? `translate3d(${pan.toFixed(1)}px, 0, 0)` : "none";
         if (b.dolly) {
-          const e = smoothstep(0.05, 0.3, p) * (1 - smoothstep(0.72, 0.95, p));
+          const e = b.dollyHold ? 1 : smoothstep(0.05, 0.3, p) * (1 - smoothstep(0.72, 0.95, p));
           const { z, tx, ty } = zoomTo(b.dolly, geo);
           t = `translate3d(${(tx * e).toFixed(1)}px, ${(ty * e).toFixed(1)}px, 0) scale(${(1 + (z - 1) * e).toFixed(4)})`;
         } else if (b.dollySteps) {
@@ -117,12 +198,12 @@ export function CinemaFilm({
           const f = Math.min(1, Math.max(0, (p - 0.12) / 0.76)) * steps;
           const i = Math.min(steps - 1, Math.floor(f));
           const k = smoothstep(0.55, 1, f - i);
-          const pose = (r: Rect | null) => (r ? zoomTo(r, geo) : { z: 1, tx: 0, ty: 0 });
+          const pose = (r: Rect | null) => (r ? zoomTo(r, geo) : { z: 1, tx: pan, ty: 0 });
           const a = pose(b.dollySteps[i] ?? null);
           const c = pose(b.dollySteps[Math.min(steps - 1, i + 1)] ?? null);
           const out = 1 - smoothstep(0.9, 1, p);
           const z = 1 + ((a.z + (c.z - a.z) * k) - 1) * out;
-          const tx = (a.tx + (c.tx - a.tx) * k) * out;
+          const tx = (a.tx + (c.tx - a.tx) * k) * out + pan * (1 - out);
           const ty = (a.ty + (c.ty - a.ty) * k) * out;
           t = `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0) scale(${z.toFixed(4)})`;
         }
@@ -134,7 +215,7 @@ export function CinemaFilm({
         if (b.id !== last.block || step !== last.step || b.kind === "seg") {
           // Camera moves report progress so overlays can follow them (throttled to 2 % steps).
           const pr = b.kind === "seg" ? Math.round(p * 50) / 50 : 0;
-          setActive((prev) => (prev.block === b.id && prev.step === step && prev.p === pr ? prev : { block: b.id, step, p: pr }));
+          setActive((prev) => (prev.block === b.id && prev.step === step && prev.p === pr && prev.cut === cut ? prev : { block: b.id, step, p: pr, cut }));
         }
         if (b.id !== last.block) el.dataset.block = b.id;
         last = { block: b.id, step };
@@ -148,11 +229,19 @@ export function CinemaFilm({
       camera.style.transform = "";
       delete window.__filmStats;
     };
-  }, [film, blocks, segments]);
+  }, [film, cut, cutBlocks, cutSegments]);
 
-  const keys = Object.keys(stills);
+  const keys = Object.keys(cutStills);
+  // Portrait stills are 720 / 1080 / 1440 px wide (files named by width); landscape 1280 / 1920 / 2560.
+  const W3 = cut === "portrait" ? ([720, 1080, 1440] as const) : ([1280, 1920, 2560] as const);
   return (
-    <div ref={root} className={className ? `${s.film} ${className}` : s.film} data-film={film ? "on" : "off"} aria-label={label}>
+    <div
+      ref={root}
+      className={[s.film, phone ? `${s.phoneFilm} ${c.phoneFilm}` : "", className ?? ""].filter(Boolean).join(" ")}
+      data-film={film ? "on" : "off"}
+      data-cut={film ? cut : undefined}
+      aria-label={label}
+    >
       <div className={s.stage} data-stage aria-hidden={film ? undefined : true}>
         <div className={s.plate}>
           <div className={s.camera} data-camera>
@@ -160,12 +249,12 @@ export function CinemaFilm({
               i === 0 || film ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
-                  key={k}
+                  key={`${cut}-${k}`}
                   className={s.still}
                   data-still={k}
-                  src={`${stills[k]}-1920.webp`}
-                  srcSet={`${stills[k]}-1280.webp 1280w, ${stills[k]}-1920.webp 1920w, ${stills[k]}-2560.webp 2560w`}
-                  sizes="(min-aspect-ratio: 16/9) 100vw, 178vh"
+                  src={`${cutStills[k]}-${W3[1]}.webp`}
+                  srcSet={W3.map((w) => `${cutStills[k]}-${w}.webp ${w}w`).join(", ")}
+                  sizes={cut === "portrait" ? "max(100vw, 56.25vh)" : "(min-aspect-ratio: 16/9) 100vw, 178vh"}
                   alt=""
                   decoding="async"
                   fetchPriority={i === 0 ? "high" : "low"}
@@ -174,7 +263,7 @@ export function CinemaFilm({
               ) : null,
             )}
             <div className={s.media} data-media-layer />
-            {film && overlays?.(active)}
+            {film && overlays?.({ ...active, cut })}
           </div>
         </div>
         <span className={s.veil} data-veil />

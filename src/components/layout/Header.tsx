@@ -11,7 +11,9 @@ import { track } from "@/lib/analytics";
 import styles from "./Header.module.css";
 
 /** Routes whose hero is dark (ink): the transparent header uses light text until scrolled. */
-const DARK_HERO_ROUTES = new Set<string>(["/solutions/business-automation"]);
+/** Routes whose top is a dark (ink) hero, where the header starts transparent with light type. None now:
+ *  every page opens on a scene under the light frosted band, which carries the logo as designed. */
+const DARK_HERO_ROUTES = new Set<string>();
 
 const isActive = (pathname: string, href: string) => (href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`));
 
@@ -59,7 +61,7 @@ export function Header() {
   return (
     <header className={`${styles.header} ${solid ? styles.scrolled : ""} ${onDark ? styles.onDark : ""} ${glass ? styles.glass : ""}`}>
       <div className={`container ${styles.bar}`}>
-        <Logo onDark={onDark} />
+        <Logo />
 
         <nav aria-label="Primary" className={styles.nav}>
           <ul>
@@ -110,8 +112,8 @@ export function Header() {
             <Icon name="search" size={20} />
           </button>
           <Link href={primaryCta.href} className={`btn btn-primary btn-small ${styles.cta}`} onClick={() => track("project_cta_click", { location: "header" })}>
+            <Icon name="whatsapp" size={18} />
             {primaryCta.label}
-            <Icon name="arrow-right" size={18} className="btn-arrow" />
           </Link>
           <button
             type="button"
@@ -159,8 +161,8 @@ export function Header() {
           </nav>
           <div className={styles.menuFoot}>
             <Link href="/contact" className="btn btn-primary" onClick={() => track("project_cta_click", { location: "mobile_menu" })}>
+              <Icon name="whatsapp" size={18} />
               Contact Us
-              <Icon name="arrow-right" size={18} className="btn-arrow" />
             </Link>
             <button type="button" className="btn btn-ghost" onClick={openSearch}>
               <Icon name="search" size={18} /> Search

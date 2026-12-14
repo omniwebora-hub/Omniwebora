@@ -26,7 +26,7 @@ export const site = {
     todo: "Confirm registered company name for footer and privacy policy.",
   } satisfies Verifiable<string>,
 
-  /** Owner, 2026-10-30 (FACT_REGISTER O06). Every brief is delivered here. */
+  /** Owner, 2026-10-30 (FACT_REGISTER O06). Not shown and not used for delivery: contact is WhatsApp only (owner, 2026-11-15). */
   contactEmail: {
     value: "info@omniwebora.com",
     verified: true,
@@ -34,14 +34,15 @@ export const site = {
   } satisfies Verifiable<string>,
 
   /**
-   * WhatsApp (owner asked for a link, 2026-10-30). International number, digits only, e.g. "9198…".
-   * Empty until the owner gives the number: nothing is rendered without it.
+   * WhatsApp (owner, 2026-11-14, FACT_REGISTER O09): +44 7387 653699. International digits for wa.me;
+   * NEXT_PUBLIC_WHATSAPP_NUMBER may override it.
    */
   whatsapp: {
-    value: process.env.NEXT_PUBLIC_WHATSAPP_NUMBER?.replace(/\D/g, "") ?? "",
-    verified: Boolean(process.env.NEXT_PUBLIC_WHATSAPP_NUMBER),
-    source: "Owner (number pending)",
-  } satisfies Verifiable<string>,
+    value: (process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || "447387653699").replace(/\D/g, ""),
+    display: "+44 7387 653699",
+    verified: true,
+    source: "Owner, 2026-11-14",
+  } satisfies Verifiable<string> & { display: string },
 
   phone: { value: "", verified: false, source: "unknown" } satisfies Verifiable<string>,
   address: { value: "", verified: false, source: "unknown" } satisfies Verifiable<string>,
@@ -50,10 +51,9 @@ export const site = {
   social: [] as { label: string; href: string; verified: boolean }[],
 
   logo: {
-    value: "/brand/omniwebora-mark.svg",
-    verified: false,
-    source: "Vector redraw of the mark shown in the client's visual reference",
-    todo: "Replace with the official logo files and confirm usage rights.",
+    value: "/brand/omniwebora-logo-960.webp",
+    verified: true,
+    source: "The owner's logo, supplied in chat on 2026-11-04 (assets/brand/omniwebora-logo-source.jpg), used unchanged",
   } satisfies Verifiable<string>,
 
   /**

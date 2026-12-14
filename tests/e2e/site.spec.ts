@@ -9,7 +9,6 @@ const ROUTES = [
   "/solutions/business-automation",
   "/solutions/digital-marketing",
   "/solutions/enterprise-platforms",
-  "/industries",
   "/approach",
   "/pricing",
   "/about",
@@ -39,7 +38,7 @@ function collectErrors(page: Page) {
     if (m.type() === "error") errors.push(`console: ${m.text()}`);
   });
   page.on("response", (r) => {
-    if (r.status() >= 400 && !r.url().includes("/api/inquiry")) errors.push(`HTTP ${r.status()} ${r.url()}`);
+    if (r.status() >= 400) errors.push(`HTTP ${r.status()} ${r.url()}`);
   });
   return errors;
 }
@@ -106,7 +105,7 @@ test.describe("navigation", () => {
     test.skip(!!isMobile, "desktop navigation");
     await page.goto("/about");
     const nav = page.getByRole("navigation", { name: "Primary" });
-    for (const [label, path] of [["Industries", "/industries"], ["How We Work", "/approach"], ["Pricing", "/pricing"], ["About", "/about"]] as const) {
+    for (const [label, path] of [["How We Work", "/approach"], ["Pricing", "/pricing"], ["About", "/about"]] as const) {
       await nav.getByRole("link", { name: label, exact: true }).click();
       await expect(page).toHaveURL(new RegExp(`${path}$`));
       await expect(nav.getByRole("link", { name: label, exact: true })).toHaveAttribute("aria-current", "page");
@@ -191,7 +190,7 @@ test.describe("home", () => {
     await expect(page).toHaveURL(/\/solutions#custom-software$/);
   });
 
-  test("desktop: the drawing becomes the building and the film reaches every chapter", async ({ page, request, isMobile }) => {
+  test("desktop: the crystal opens the film, the drawing becomes the building, every chapter is reached", async ({ page, request, isMobile }) => {
     const html = await (await request.get("/")).text();
     for (const slug of ["web-development", "mobile-apps", "custom-software", "business-automation", "digital-marketing", "enterprise-platforms"])
       expect(html).toContain(`href="/solutions#${slug}"`);
@@ -200,10 +199,27 @@ test.describe("home", () => {
     const film = page.locator("[data-film][aria-label='Ideas we bring to life']");
     await expect(film).toHaveAttribute("data-film", "on");
     await expect(page.getByRole("heading", { level: 1 })).toContainText("Ideas we bring");
-    for (const id of ["innovate", "design", "build", "launch", "idea", "launched", "invite"]) {
-      await page.locator(`[data-film-block="${id}"]`).evaluate((el) => window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY + 40, behavior: "instant" }));
-      await expect(film).toHaveAttribute("data-block", id);
+    // 00: the crystal with the six services around it; gone once the drawing is reached
+    const crystal = page.locator("[data-opening]");
+    await expect(crystal).toHaveAttribute("data-on", "true");
+    await expect(crystal.locator("[data-card]")).toHaveCount(6);
+    // the crystal's core is left as filmed: no mark or name laid over the glass
+    await expect(crystal.locator('[data-part="core"]')).toHaveCount(0);
+    // A jump that lands inside a camera move is settled on to the next chapter by the page once the
+    // visitor lets go (one gesture, one chapter); a held touch keeps it there while the film catches up.
+    for (const id of ["push", "core", "dive", "innovate", "design", "build", "launch", "idea", "launched", "invite"]) {
+      const seen = await page.locator(`[data-film-block="${id}"]`).evaluate(async (el, id) => {
+        window.dispatchEvent(new Event("touchstart"));
+        window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY + 40, behavior: "instant" });
+        const root = document.querySelector<HTMLElement>("[data-film][aria-label='Ideas we bring to life']")!;
+        const t0 = performance.now();
+        while (root.dataset.block !== id && performance.now() - t0 < 4000) await new Promise((r) => requestAnimationFrame(r));
+        window.dispatchEvent(new Event("touchend"));
+        return root.dataset.block;
+      }, id);
+      expect(seen, id).toBe(id);
     }
+    await expect(crystal).toHaveAttribute("data-on", "false");
     // the lit bays are links into their rooms
     await page.locator('[data-film-block="launch"]').evaluate((el) => window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY + el.getBoundingClientRect().height * 0.3, behavior: "instant" }));
     await expect(page.locator('a[href="/solutions#mobile-apps"][data-on="true"]')).toHaveCount(1);
@@ -220,18 +236,37 @@ test.describe("home", () => {
     await ctx.close();
   });
 
-  test("mobile: stacked chapters with tappable services and no sideways scroll", async ({ page, isMobile }) => {
+  test("mobile: every page is a scroll film on the phone, with no sideways scroll", async ({ page, isMobile }) => {
+    test.skip(!isMobile, "mobile layout");
+    for (const route of ["/solutions", "/solutions/custom-software", "/approach", "/pricing", "/about", "/contact"]) {
+      await page.goto(route);
+      await expect(page.locator('[data-film="on"][data-engine]').first(), route).toBeAttached();
+      await expect(page.getByRole("heading", { level: 1 }), route).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), route).toBeLessThanOrEqual(0);
+    }
+  });
+
+  test("mobile: the Home film runs on the phone, no sideways scroll, the services stay tappable", async ({ page, isMobile }) => {
     test.skip(!isMobile, "mobile layout");
     await page.goto("/");
-    await expect(page.locator("[data-film]").first()).toHaveAttribute("data-film", "off");
-    await expect(page.getByRole("list", { name: "What we build" }).getByRole("link")).toHaveCount(6);
+    const film = page.locator("[data-film][aria-label='Ideas we bring to life']");
+    await expect(film).toHaveAttribute("data-film", "on");
+    await expect(page.locator('[data-film="on"][data-engine]')).toBeAttached();
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
-    await page.getByRole("list", { name: "What we build" }).getByRole("link", { name: /Business Automation/ }).tap();
+    for (const id of ["core", "innovate", "launch"]) {
+      await page.locator(`[data-film-block="${id}"]`).evaluate((el) => window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY + 4, behavior: "instant" }));
+      await expect(film).toHaveAttribute("data-block", id);
+    }
+    await expect(page.locator('[data-film-block="launch"][data-current]')).toHaveCount(1);
+    const services = page.getByRole("list", { name: "What we build" }).getByRole("link");
+    await expect(services).toHaveCount(6);
+    await services.filter({ hasText: "Business Automation" }).tap();
     await expect(page).toHaveURL(/\/solutions#business-automation$/);
   });
 });
 
-test.describe("project brief and API", () => {
+test.describe("project brief", () => {
   test("the brief validates its details step and focuses the first invalid field", async ({ page }) => {
     await page.goto("/contact");
     await toChapter(page, "brief");
@@ -242,7 +277,33 @@ test.describe("project brief and API", () => {
     await expect(page.getByText("Agree to the privacy notice so we can reply.")).toBeVisible();
   });
 
-  test("without a configured transport the brief says so plainly and does not fake success", async ({ page }) => {
+  test("the brief offers website plans (with prices) for Website only", async ({ page }) => {
+    await page.goto("/contact?service=website&plan=premium");
+    await toChapter(page, "brief");
+    await page.getByRole("button", { name: "Continue" }).click();
+    await expect(page.getByRole("radio", { name: "Premium · £1,999" })).toBeChecked();
+    await page.getByRole("button", { name: "Back" }).click();
+    await page.getByRole("radio", { name: "Mobile app" }).check();
+    await page.getByRole("button", { name: "Continue" }).click();
+    await expect(page.getByRole("heading", { name: /Where are you starting from/ })).toBeVisible();
+    await expect(page.getByRole("radio", { name: /£/ })).toHaveCount(0);
+  });
+
+  test("Contact Us (with the WhatsApp icon) leads straight to the form", async ({ page, isMobile }) => {
+    test.skip(isMobile, "the header button is in the menu on phones");
+    await page.goto("/pricing");
+    const cta = page.getByRole("banner").getByRole("link", { name: "Contact Us" });
+    await expect(cta.locator("svg path[fill='currentColor']")).toHaveCount(1);
+    await cta.click();
+    await expect(page).toHaveURL(/\/contact$/);
+    // the page glides down on its own until the brief is on screen
+    await expect
+      .poll(async () => page.evaluate(() => document.getElementById("brief")!.getBoundingClientRect().top), { timeout: 6000 })
+      .toBeLessThan(200);
+    await expect(page.getByRole("heading", { name: "What do you need?" })).toBeInViewport();
+  });
+
+  test("the brief is sent to the owner's WhatsApp, prefilled", async ({ page }) => {
     await page.goto("/contact?service=website");
     await toChapter(page, "brief");
     await expect(page.getByRole("radio", { name: "Website" })).toBeChecked();
@@ -250,15 +311,22 @@ test.describe("project brief and API", () => {
     await page.getByRole("radio", { name: "Connect tools" }).check();
     await page.getByRole("button", { name: "Continue" }).click();
     await page.getByLabel("Your name *").fill("Test Person");
-    await page.getByLabel("Business email *").fill("test@example.com");
+    await page.getByLabel("Email (optional)").fill("test@example.com");
     await page.getByLabel(/What are you trying to build or fix/).fill("We would like a new marketing website for our studio.");
     await page.getByRole("checkbox").check();
     await page.getByRole("button", { name: "Review brief" }).click();
     await expect(page.getByRole("heading", { name: "Review and send" })).toBeVisible();
-    await page.waitForTimeout(3100); // minimum fill time (anti-bot)
-    await page.getByRole("button", { name: "Send brief" }).click();
-    await expect(page.getByRole("alert").filter({ hasText: /isn.t connected to a mailbox yet/ })).toBeVisible();
-    await expect(page).toHaveURL(/\/contact/);
+    const wa = page.getByRole("link", { name: "Send on WhatsApp" });
+    const href = decodeURIComponent((await wa.getAttribute("href")) ?? "");
+    expect(href).toMatch(/^https:\/\/wa\.me\/447387653699\?text=/);
+    expect(href).toContain("Need: Website");
+    expect(href).toContain("We would like a new marketing website for our studio.");
+    expect(href).toContain("test@example.com");
+    // the visitor finishes in WhatsApp (a new tab or the app); the site explains the last step
+    await page.context().route("https://wa.me/**", (r) => r.fulfill({ body: "ok" }));
+    await wa.click();
+    await expect(page).toHaveURL(/\/thank-you\?via=whatsapp/);
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("WhatsApp");
   });
 
   test("how we work personalises the seven stages and carries them into the brief", async ({ page }) => {
@@ -274,30 +342,13 @@ test.describe("project brief and API", () => {
     await expect(page.getByRole("complementary", { name: "Your brief so far" })).toContainText("We take bookings or appointments");
   });
 
-  test("API validates, rejects bots, rate-limits and refuses non-POST", async ({ request, baseURL }) => {
-    const good = {
-      name: "API Test",
-      email: "api@example.com",
-      message: "Testing the inquiry endpoint with a valid message.",
-      consent: true,
-      startedAt: Date.now() - 10_000,
-    };
-    const headers = { origin: baseURL! };
-    expect((await request.get("/api/inquiry")).status()).toBe(405);
-    expect((await request.post("/api/inquiry", { data: { ...good, email: "bad" }, headers })).status()).toBe(400);
-    const bot = await request.post("/api/inquiry", { data: { ...good, website: "spam" }, headers });
-    expect(bot.status()).toBe(200);
-    expect((await request.post("/api/inquiry", { data: good, headers: { origin: "https://evil.example" } })).status()).toBe(403);
-    const unconfigured = await request.post("/api/inquiry", { data: good, headers });
-    expect([503, 429]).toContain(unconfigured.status());
-  });
 });
 
 test.describe("route interactions", () => {
-  test("pricing shows named website plans, no amounts, and every service panel in the HTML", async ({ page, request }) => {
+  test("pricing shows the four website plans with their prices, and every service panel in the HTML", async ({ page, request }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     const html = await (await request.get("/pricing")).text();
-    for (const name of ["Basic", "Standard", "Premium", "Quoted on your requirements", "Digital Marketing"]) expect(html).toContain(name);
+    for (const name of ["Basic", "Standard", "Premium", "Professional", "£399", "£999", "£1,999", "£4,999", "Quoted on your requirements", "Digital Marketing"]) expect(html).toContain(name);
     expect(html).not.toMatch(/₹|lakh/);
     await page.goto("/pricing");
     await page.getByRole("tab", { name: "Enterprise Platforms" }).click();

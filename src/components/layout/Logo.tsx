@@ -2,35 +2,27 @@ import Link from "next/link";
 import styles from "./Logo.module.css";
 
 /**
- * PROVISIONAL: vector redraw of the mark in the client's visual reference.
- * Replace with official logo files (see docs/content-verification.md).
+ * The owner's logo, used exactly as supplied (2026-11-04: "use the same logo, no change"): the eye whose
+ * iris is the globe, "OmniWebora" and "Vision for a connected world". The artwork is only cut from its
+ * white background (scripts/brand/make_logo.py); it is made for a light ground, so it always sits on one
+ * (the frosted header, the footer's plaque).
  */
-export function LogoMark({ size = 34, idSuffix = "a" }: { size?: number; idSuffix?: string }) {
-  const g = `omni-g-${idSuffix}`;
-  return (
-    <svg width={size} height={size} viewBox="0 0 40 40" aria-hidden="true" focusable="false">
-      <defs>
-        <linearGradient id={g} x1="6" y1="4" x2="34" y2="36" gradientUnits="userSpaceOnUse">
-          <stop offset="0" stopColor="#45a0ff" />
-          <stop offset="0.55" stopColor="#1f74e0" />
-          <stop offset="1" stopColor="#123f9e" />
-        </linearGradient>
-      </defs>
-      <g fill="none" stroke={`url(#${g})`} strokeWidth="4.4" strokeLinecap="round">
-        <path d="M14.2 19.6a7.6 7.6 0 1 1 11.6 0" />
-        <path d="M20 29.6a7.6 7.6 0 1 1-8.4-12.4" />
-        <path d="M28.4 17.2A7.6 7.6 0 1 1 20 29.6" />
-        <path d="M16.4 25.4 20 22l3.6 3.4" />
-      </g>
-    </svg>
-  );
-}
+const SRC = "/brand/omniwebora-logo";
 
-export function Logo({ onDark = false }: { onDark?: boolean }) {
+export function Logo({ size = "header" }: { size?: "header" | "footer" }) {
   return (
-    <Link href="/" className={`${styles.logo} ${onDark ? styles.onDark : ""}`} aria-label="Omniwebora, home">
-      <LogoMark idSuffix={onDark ? "dark" : "light"} />
-      <span className={styles.word}>Omniwebora</span>
+    <Link href="/" className={`${styles.logo} ${styles[size]}`} aria-label="Omniwebora, home">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={`${SRC}-480.webp`}
+        srcSet={`${SRC}-480.webp 480w, ${SRC}-960.webp 960w, ${SRC}-1440.webp 1440w`}
+        sizes={size === "footer" ? "300px" : "(max-width: 1023px) 170px, 212px"}
+        width={480}
+        height={115}
+        alt=""
+        decoding="async"
+        loading={size === "footer" ? "lazy" : undefined}
+      />
     </Link>
   );
 }

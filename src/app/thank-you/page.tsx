@@ -1,28 +1,32 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { SceneHero } from "@/components/sections/SceneHero";
+import { Icon } from "@/components/ui/Icon";
+import { site } from "@/content/site";
+import { whatsappLink } from "@/lib/whatsapp";
 import { pageMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = pageMetadata({
-  title: "Brief received",
-  description: "Your project brief was delivered.",
+  title: "Brief ready",
+  description: "Your project brief is ready to send on WhatsApp.",
   path: "/thank-you",
   noindex: true,
 });
 
-/** Reached only after /api/inquiry acknowledged delivery (the brief studio navigates here on HTTP 200 + ok). */
+/** Reached after the brief was handed to WhatsApp (owner, 2026-11-15: WhatsApp only); the visitor presses send there. */
 export default function ThankYouPage() {
   return (
     <SceneHero
       scene="/assets/cinematic/contact-arrive-end"
-      kicker="Brief received"
-      title="Thanks, your brief was sent."
-      lede="We'll read it carefully and reply to the email address you gave us. In the meantime, you're welcome to explore."
+      kicker="Almost there"
+      title="Press send in WhatsApp."
+      lede={`Your brief is ready in WhatsApp, addressed to Omniwebora (${site.whatsapp.display}). Press send and we'll reply there.`}
     >
-      <Link href="/solutions" className="btn btn-primary btn-small">
-        Walk through the Solutions gallery
-      </Link>
-      <Link href="/approach">How we work</Link>
+      <a href={whatsappLink()} target="_blank" rel="noopener" className="btn btn-primary btn-small">
+        <Icon name="whatsapp" size={18} />
+        Open WhatsApp
+      </a>
+      <Link href="/solutions">Explore Solutions</Link>
     </SceneHero>
   );
 }
