@@ -557,3 +557,12 @@ Owner: "no Gmail delivery, only through WhatsApp"; "Contact Us should have the W
 - Verified (production build): `qa/wheel-burst.mjs` ALL PASS twice on `/`, `/solutions`, all six solution pages, `/approach`, `/pricing` (About's film has only 2 places; Contact is free-scroll by design); `qa/gestures.mjs` desktop and phone PASS (Home 12 gestures to the end, Solutions 25, a solution page 7, How We Work 12, Pricing 6); `qa/chapter-nav.mjs` PASS; Vitest 23/23; Playwright 65 passed / 9 skipped / 0 failed.
 - Committed and deployed (see below).
 - Deployed 59057f2 to production (omniwebora-36v8y5olm, aliased to https://omniwebora.vercel.app). Live check: all routes 200; `qa/wheel-burst.mjs` ALL PASS on `/`, `/solutions`, `/solutions/web-development`, `/solutions/business-automation`, `/approach`, `/pricing`; `qa/gestures.mjs` desktop PASS on `/` and `/solutions/web-development` (product wall stays put while resting).
+
+## Session 10 (2026-11-22): connecting omniwebora.com
+- Owner: "connect the domain" (DNS is at GoDaddy, nameservers ns29/ns30.domaincontrol.com; email is Microsoft 365).
+- Done: `omniwebora.com` and `www.omniwebora.com` added to the Vercel project `omniwebora`.
+- GoDaddy DNS changed (via the owner's Chrome; the built-in browser is blocked by GoDaddy's bot check): A `@` 160.153.0.226 → `216.198.79.1`, added A `@` `64.29.17.1`, CNAME `www` → `c199c918ccbe9035.vercel-dns-017.com`. Every email record left as it was (MX still Microsoft 365).
+- Vercel: both domains verified; certificate issued ~45 s after DNS; `www.omniwebora.com` redirects 308 to `omniwebora.com` (set through the API: `MSYS_NO_PATHCONV=1 vercel api /v9/projects/omniwebora/domains/www.omniwebora.com -X PATCH ...`). omniwebora.vercel.app still serves too.
+- Production `NEXT_PUBLIC_SITE_URL` is now `https://omniwebora.com` (Preview still the vercel.app URL); redeployed (omniwebora-nzvwiswhy). Live check: all routes 200 on https://omniwebora.com; canonical, og:url and sitemap use omniwebora.com.
+- Still noindex (`robots` noindex, robots.txt Disallow /) by design: `NEXT_PUBLIC_ALLOW_INDEXING=true` only after the owner approves `reports/CONTENT_APPROVAL_CHECKLIST.md`.
+- Optional cleanup: the `_acme-challenge` CNAME to Cloudflare is a leftover from an earlier host; harmless.
